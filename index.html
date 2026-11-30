@@ -1,106 +1,270 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>BuildIn Photo Slider Pro</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css" />
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css">
   <style>
-    html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; width: 100%; height: 100%; }
-    .widget-container { padding: 8px; width: 100%; height: 100%; box-sizing: border-box; }
-    .slider-box { height: calc(100% - 40px); width: 100%; }
-    .swiper { width: 100%; height: 100%; border-radius: 12px; }
-    .swiper-slide { background: #fff; border: 1px solid #eee; border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; }
-    .slide-img-wrap { flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; background: #f9f9f9; cursor: pointer; }
-    .slide-img-wrap img { max-width: 100%; max-height: 100%; object-fit: contain; }
-    .slide-caption { font-size: 13px; color: #37352f; padding: 10px; text-align: center; line-height: 1.4; border-top: 1px solid #f3f4f6; }
-    .bottom-bar { display: flex; justify-content: space-between; align-items: center; height: 35px; margin-top: 8px;}
-    .fullview { position: fixed; inset: 0; z-index: 100; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; color: #37352f; background: transparent; font: 14px/1.45 system-ui, sans-serif; }
+    button, textarea { font: inherit; }
+    button, .add { cursor: pointer; }
+    .widget { margin: 6px; padding: 8px; background: #fff; border: 1px solid #eee; border-radius: 10px; }
+    .swiper { width: 100%; height: clamp(120px, 48vh, 420px); border-radius: 8px; background: #fafafa; }
+    .swiper-slide { display: grid; place-items: center; min-width: 0; }
+    .photo { width: 100%; height: 100%; margin: 0; padding: 4px; border: 0; background: transparent; }
+    .photo img { display: block; width: 100%; height: 100%; object-fit: contain; }
+    .message { padding: 12px; text-align: center; overflow-wrap: anywhere; }
+    .bar, .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .bar { justify-content: space-between; padding-top: 8px; }
+    .controls { flex: 0 0 auto; }
+    #status { color: #625f59; font-size: 12px; overflow-wrap: anywhere; min-width: 0; }
+    .btn, .add { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 6px 11px; border: 0; border-radius: 8px; color: inherit; background: #f0efed; text-decoration: none; }
+    .btn:disabled { opacity: .4; cursor: default; }
+    .primary { color: #fff; background: #37352f; }
+    .danger { color: #a81920; background: #fff0f0; }
+    .caption { margin: 8px 0 0; padding: 10px 4px 2px; border-top: 1px solid #eee; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .layer { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 8px; background: #000b; }
+    .panel { width: min(100%, 520px); max-height: 100%; min-height: 0; overflow-y: auto; padding: 12px; border-radius: 12px; background: #fff; }
+    .panel header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .panel img { display: block; max-width: 100%; max-height: 45vh; object-fit: contain; margin: 0 auto; }
+    .panel textarea { display: block; width: 100%; min-height: 80px; margin: 4px 0 8px; padding: 8px; border: 1px solid #ccc; border-radius: 8px; resize: vertical; font-size: 16px; }
+    .panel label { display: block; margin-top: 8px; }
+    .panel .controls { margin-top: 10px; }
+    #fullview { z-index: 20; background: #000f; grid-template-rows: auto minmax(0, 1fr); }
+    #fullview img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+    #close-full { justify-self: end; }
   </style>
 </head>
 <body>
-  <div class="widget-container">
-    <div class="slider-box">
-      <div class="swiper mySwiper">
-        <div class="swiper-wrapper" id="slides-container"></div>
-        <div class="swiper-button-next" style="color:#000"></div>
-        <div class="swiper-button-prev" style="color:#000"></div>
+  <main class="widget">
+    <div class="swiper">
+      <div class="swiper-wrapper" id="slides">
+        <div class="swiper-slide message">Загрузка…</div>
       </div>
     </div>
-    <div class="bottom-bar">
-      <span id="status-text" class="text-[10px] text-gray-400">...</span>
-      <button onclick="document.getElementById('image-upload').click()" class="bg-[#37352f] text-white px-4 py-1.5 rounded-lg text-xs font-semibold">+ Добавить</button>
-      <input type="file" id="image-upload" accept="image/*" class="hidden" />
+    <div class="bar">
+      <span id="status" role="status">Подключение…</span>
+      <div class="controls">
+        <button type="button" class="btn" id="prev" aria-label="Предыдущее фото" hidden>‹</button>
+        <button type="button" class="btn" id="next" aria-label="Следующее фото" hidden>›</button>
+        <button type="button" class="btn primary" id="add" disabled>+ Добавить</button>
+        <input type="file" id="image-upload" accept="image/*" hidden>
+      </div>
+    </div>
+    <!-- Подпись вне Swiper: высота текста не ограничена высотой фотографии. -->
+    <p id="slide-caption" class="caption" aria-live="polite" hidden></p>
+  </main>
+
+  <div id="upload-modal" class="layer" role="dialog" aria-modal="true" aria-label="Добавление фотографии" hidden>
+    <div class="panel">
+      <header><strong>Добавление фотографии</strong></header>
+      <img id="upload-preview" alt="Предпросмотр">
+      <label for="caption-input">Подпись (необязательно)</label>
+      <textarea id="caption-input" rows="3" placeholder="Напишите подпись к фото"></textarea>
+      <div class="controls">
+        <button type="button" class="btn" id="cancel-upload">Отмена</button>
+        <button type="button" class="btn primary" id="confirm-upload">Загрузить</button>
+      </div>
     </div>
   </div>
 
-  <div id="fullview" class="fullview hidden">
-    <img id="fullview-img" src="" style="max-width:100%; max-height:70vh; object-fit:contain;" />
-    <div class="mt-8 flex gap-4">
-      <button onclick="saveImage()" class="bg-white px-6 py-3 rounded-full text-sm font-bold">Скачать</button>
-      <button onclick="closeFullview()" class="bg-gray-600 text-white px-6 py-3 rounded-full text-sm">Закрыть</button>
+  <div id="action-modal" class="layer" role="dialog" aria-modal="true" aria-label="Просмотр фото" hidden>
+    <div class="panel" id="view-panel">
+      <header><strong>Просмотр фото</strong><button type="button" class="btn" id="close-view" aria-label="Закрыть">✕</button></header>
+      <img id="modal-img" alt="Фотография">
+      <p id="modal-caption" class="caption" hidden></p>
+      <div id="modal-actions" class="controls">
+        <button type="button" class="btn" id="open-original">Открыть оригинал</button>
+        <button type="button" class="btn danger" id="ask-delete">Удалить фото</button>
+      </div>
+      <div id="confirm-actions" class="controls" hidden>
+        <button type="button" class="btn" id="cancel-delete">Отмена</button>
+        <button type="button" class="btn danger" id="confirm-delete">Да, удалить</button>
+      </div>
     </div>
   </div>
 
+  <div id="fullview" class="layer" role="dialog" aria-modal="true" aria-label="Оригинал фотографии" hidden>
+    <button type="button" class="btn" id="close-full">Закрыть</button>
+    <img id="full-img" alt="Оригинал фотографии">
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
   <script>
-    const supabase = supabase.createClient('https://lwvfaylfgkttfdczxnzp.supabase.co', 'sb_publishable_16drabdnF59D21BYZBd4BA_amrQ8LD1');
-    const GALLERY_ID = new URLSearchParams(window.location.search).get('id') || 'default';
-    let currentImage = '';
+    const SUPABASE_URL = 'https://lwvfaylfgkttfdczxnzp.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_16drabdnF59D21BYZBd4BA_amrQ8LD1';
+    const GALLERY_ID = new URLSearchParams(location.search).get('id') || 'default';
+    const $ = id => document.getElementById(id);
+    let client, swiper, currentPhoto, selectedFile, previewUrl;
 
-    async function loadGallery() {
-      const { data, error } = await supabase.from('gallery').select('*').eq('gallery_id', GALLERY_ID).order('created_at', { ascending: true });
-      if (error) { console.error(error); return; }
-      
-      const container = document.getElementById('slides-container');
-      container.innerHTML = '';
-      
-      if (!data || data.length === 0) {
-        container.innerHTML = '<div class="swiper-slide flex items-center justify-center text-gray-400">Галерея пуста</div>';
+    function setCaption(id, text) {
+      const caption = $(id);
+      caption.textContent = text || '';
+      caption.hidden = !caption.textContent.trim();
+    }
+
+    function showMessage(text) {
+      const slide = document.createElement('div');
+      slide.className = 'swiper-slide message';
+      slide.textContent = text;
+      $('slides').replaceChildren(slide);
+    }
+
+    async function loadGallery(preferredIndex) {
+      $('status').textContent = 'Обновление…';
+      const { data, error } = await client.from('gallery').select('id,url,caption,storage_path')
+        .eq('gallery_id', GALLERY_ID).order('created_at', { ascending: true });
+      if (error) throw error;
+      const photos = data || [];
+      const oldIndex = preferredIndex ?? swiper?.activeIndex ?? 0;
+      if (swiper) swiper.destroy(true, true);
+      swiper = null;
+      $('prev').hidden = $('next').hidden = photos.length < 2;
+      if (!photos.length) {
+        showMessage('В этой галерее пока нет фото.');
+        setCaption('slide-caption', '');
       } else {
-        data.forEach(item => {
+        const slides = photos.map(item => {
           const slide = document.createElement('div');
           slide.className = 'swiper-slide';
-          slide.innerHTML = `
-            <div class="slide-img-wrap" onclick="showFullview('${item.url}')"><img src="${item.url}"></div>
-            <div class="slide-caption">${item.caption || ''}</div>
-          `;
-          container.appendChild(slide);
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'photo';
+          button.setAttribute('aria-label', 'Открыть фото');
+          const image = document.createElement('img');
+          image.src = item.url;
+          image.alt = 'Фотография';
+          image.loading = 'lazy';
+          button.append(image);
+          button.addEventListener('click', () => openPhoto(item));
+          slide.append(button);
+          return slide;
+        });
+        $('slides').replaceChildren(...slides);
+        function updateCaption(instance) {
+          const i = instance.activeIndex;
+          setCaption('slide-caption', photos[i]?.caption);
+          $('prev').disabled = i === 0;
+          $('next').disabled = i >= photos.length - 1;
+        }
+        swiper = new Swiper('.swiper', {
+          initialSlide: Math.max(0, Math.min(oldIndex, photos.length - 1)),
+          spaceBetween: 6,
+          on: { init: updateCaption, slideChange: updateCaption }
         });
       }
-      new Swiper(".mySwiper", { navigation: { nextEl: ".swiper-button-next", prevEl: ".swiper-button-prev" } });
-      document.getElementById('status-text').innerText = `${GALLERY_ID} · ${data?.length || 0} фото`;
+      $('status').textContent = `${GALLERY_ID} · ${photos.length} фото`;
     }
 
-    function showFullview(url) {
-      currentImage = url;
-      document.getElementById('fullview-img').src = url;
-      document.getElementById('fullview').classList.remove('hidden');
+    $('prev').onclick = () => swiper?.slidePrev();
+    $('next').onclick = () => swiper?.slideNext();
+    $('add').onclick = () => $('image-upload').click();
+    $('image-upload').onchange = event => {
+      selectedFile = event.target.files[0];
+      if (!selectedFile) return;
+      previewUrl = URL.createObjectURL(selectedFile);
+      $('upload-preview').src = previewUrl;
+      $('caption-input').value = '';
+      $('upload-modal').hidden = false;
+    };
+    function closeUpload() {
+      $('upload-modal').hidden = true;
+      $('image-upload').value = '';
+      $('upload-preview').removeAttribute('src');
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      previewUrl = null;
+      selectedFile = null;
     }
-    function closeFullview() { document.getElementById('fullview').classList.add('hidden'); }
-
-    async function saveImage() {
-      const response = await fetch(currentImage);
-      const blob = await response.blob();
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(blob);
-      link.download = 'photo.jpg';
-      link.click();
-    }
-
-    document.getElementById('image-upload').onchange = async (e) => {
-      const file = e.target.files[0];
-      const path = 'uploads/' + Date.now();
-      const { error } = await supabase.storage.from('photos').upload(path, file);
-      if (error) { alert('Ошибка загрузки'); return; }
-      const { data } = supabase.storage.from('photos').getPublicUrl(path);
-      await supabase.from('gallery').insert([{ url: data.publicUrl, storage_path: path, gallery_id: GALLERY_ID, caption: prompt('Подпись к фото:') }]);
-      loadGallery();
+    $('cancel-upload').onclick = closeUpload;
+    $('confirm-upload').onclick = async () => {
+      const file = selectedFile;
+      if (!file) return;
+      const caption = $('caption-input').value.trim() || null;
+      const ext = file.name.match(/\.([a-z0-9]{1,10})$/i)?.[1]?.toLowerCase();
+      const path = `uploads/${crypto.randomUUID()}${ext ? '.' + ext : ''}`;
+      closeUpload();
+      $('add').disabled = true;
+      $('status').textContent = 'Загрузка фото…';
+      try {
+        const { error: uploadError } = await client.storage.from('photos').upload(path, file);
+        if (uploadError) throw uploadError;
+        const { data } = client.storage.from('photos').getPublicUrl(path);
+        const { error } = await client.from('gallery').insert({ url: data.publicUrl, storage_path: path, caption, gallery_id: GALLERY_ID });
+        if (error) throw error;
+        await loadGallery(Infinity);
+      } catch (err) {
+        $('status').textContent = 'Не удалось добавить фото: ' + err.message;
+      } finally {
+        $('add').disabled = false;
+      }
     };
 
-    loadGallery();
+    function openPhoto(item) {
+      currentPhoto = item;
+      $('modal-img').src = item.url;
+      setCaption('modal-caption', item.caption);
+      $('modal-actions').hidden = false;
+      $('confirm-actions').hidden = true;
+      $('action-modal').hidden = false;
+      $('view-panel').scrollTop = 0;
+    }
+    $('close-view').onclick = () => { $('action-modal').hidden = true; };
+    $('open-original').onclick = () => {
+      if (!currentPhoto) return;
+      $('action-modal').hidden = true;
+      $('full-img').src = currentPhoto.url;
+      $('fullview').hidden = false;
+    };
+    $('close-full').onclick = () => {
+      $('fullview').hidden = true;
+      $('full-img').removeAttribute('src');
+      $('action-modal').hidden = false;
+    };
+    $('ask-delete').onclick = () => {
+      $('modal-actions').hidden = true;
+      $('confirm-actions').hidden = false;
+    };
+    $('cancel-delete').onclick = () => {
+      $('confirm-actions').hidden = true;
+      $('modal-actions').hidden = false;
+    };
+    $('confirm-delete').onclick = async () => {
+      const item = currentPhoto;
+      if (!item) return;
+      $('confirm-delete').disabled = true;
+      $('close-view').click();
+      $('status').textContent = 'Удаление…';
+      try {
+        const { error } = await client.from('gallery').delete().eq('id', item.id).eq('gallery_id', GALLERY_ID);
+        if (error) throw error;
+        let storageError;
+        if (item.storage_path) {
+          ({ error: storageError } = await client.storage.from('photos').remove([item.storage_path]));
+        }
+        await loadGallery();
+        if (storageError) $('status').textContent = 'Запись удалена, но не удалось удалить файл: ' + storageError.message;
+      } catch (err) {
+        $('status').textContent = 'Ошибка удаления: ' + err.message;
+      } finally {
+        $('confirm-delete').disabled = false;
+      }
+    };
+
+    (async () => {
+      try {
+        if (!window.supabase || !window.Swiper) throw new Error('Не загрузились библиотеки Supabase или Swiper.');
+        client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        $('add').disabled = false;
+        await loadGallery();
+      } catch (err) {
+        showMessage('Не удалось открыть галерею.');
+        $('status').textContent = err.message;
+      }
+    })();
   </script>
 </body>
 </html>
