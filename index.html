@@ -16,27 +16,15 @@
       width: 100%;
       box-sizing: border-box;
     }
-    *, *::before, *::after {
-      box-sizing: border-box;
-    }
+    *, *::before, *::after { box-sizing: border-box; }
     .widget-container {
-      /* Компактные отступы по бокам, чтобы не обрезалось в iframe */
       padding: 6px 6px 8px 6px;
       width: 100%;
       max-width: 100%;
       overflow: hidden;
     }
-    .slider-box {
-      height: 38vh;
-      max-height: 260px;
-      min-height: 150px;
-      width: 100%;
-    }
-    .swiper {
-      width: 100%;
-      height: 100%;
-      border-radius: 8px;
-    }
+    .slider-box { height: 38vh; max-height: 260px; min-height: 150px; width: 100%; }
+    .swiper { width: 100%; height: 100%; border-radius: 8px; }
     .swiper-slide {
       background: #fafafa;
       display: flex;
@@ -46,43 +34,47 @@
       border: 1px solid #f3f4f6;
       overflow: hidden;
     }
-    .swiper-slide img {
-      max-width: 100%;
-      max-height: 100%;
-      object-fit: contain;
+    .swiper-slide img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .swiper-button-next, .swiper-button-prev {
+      width: 20px !important; height: 20px !important; color: #444 !important;
     }
-    .swiper-button-next,
-    .swiper-button-prev {
-      width: 20px !important;
-      height: 20px !important;
-      color: #444 !important;
-    }
-    .swiper-button-next::after,
-    .swiper-button-prev::after {
-      font-size: 12px !important;
-      font-weight: 700;
+    .swiper-button-next::after, .swiper-button-prev::after {
+      font-size: 12px !important; font-weight: 700;
     }
     .swiper-pagination-bullet { width: 4px; height: 4px; }
-    /* Нижняя панель: не даём вылезать за край */
     .bottom-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      padding: 0 2px;
-      width: 100%;
-      min-width: 0;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 6px; padding: 0 2px; width: 100%; min-width: 0;
     }
     .bottom-bar .status {
-      min-width: 0;
-      flex: 1 1 auto;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      min-width: 0; flex: 1 1 auto; overflow: hidden;
+      text-overflow: ellipsis; white-space: nowrap;
     }
-    .bottom-bar .add-btn {
-      flex: 0 0 auto;
-      white-space: nowrap;
+    .bottom-bar .add-btn { flex: 0 0 auto; white-space: nowrap; }
+
+    /* Полноэкранный просмотр внутри виджета */
+    .fullview {
+      position: fixed; inset: 0; z-index: 60;
+      background: rgba(0,0,0,0.95);
+      display: flex; align-items: center; justify-content: center;
+      padding: 0;
+    }
+    .fullview img {
+      max-width: 100vw; max-height: 100vh;
+      object-fit: contain;
+    }
+    .fullview-close {
+      position: fixed; top: 14px; right: 14px;
+      width: 40px; height: 40px; border-radius: 50%;
+      background: rgba(255,255,255,0.15);
+      color: #fff; display: flex; align-items: center; justify-content: center;
+      font-size: 22px; line-height: 1; cursor: pointer; border: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .fullview-hint {
+      position: fixed; bottom: 20px; left: 0; right: 0;
+      text-align: center; color: rgba(255,255,255,0.5);
+      font-size: 11px; pointer-events: none;
     }
   </style>
 </head>
@@ -91,7 +83,6 @@
   <div class="widget-container">
     <div style="width:100%; background:#fff; padding:8px; border-radius:10px; border:1px solid #f3f4f6;">
 
-      <!-- Слайдер -->
       <div class="slider-box mb-2">
         <div class="swiper mySwiper">
           <div class="swiper-wrapper" id="slides-container">
@@ -105,7 +96,6 @@
         </div>
       </div>
 
-      <!-- Нижняя панель -->
       <div class="bottom-bar">
         <span class="status text-[10px] text-gray-400 font-medium" id="status-text">...</span>
         <label class="add-btn cursor-pointer bg-[#37352f] hover:bg-[#575550] text-white px-2.5 py-1.5 rounded-lg text-[11px] font-semibold flex items-center gap-1 transition-all active:scale-95">
@@ -118,6 +108,13 @@
       </div>
 
     </div>
+  </div>
+
+  <!-- Полноэкранный просмотр -->
+  <div id="fullview" class="fullview hidden">
+    <img id="fullview-img" src="" alt="" />
+    <button class="fullview-close" onclick="closeFullview(event)">✕</button>
+    <div class="fullview-hint">Нажмите в любом месте, чтобы закрыть</div>
   </div>
 
   <!-- МОДАЛ загрузки -->
@@ -154,12 +151,13 @@
         <p id="modal-caption" class="text-xs text-gray-500 mt-3 text-center italic px-3 font-medium"></p>
       </div>
       <div id="modal-footer-normal" class="p-3 border-t border-gray-100 flex flex-col sm:flex-row gap-2">
-        <a id="modal-view-btn" href="#" target="_blank" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold py-2 px-3 rounded-xl text-xs text-center flex items-center justify-center gap-1.5 transition-all">
+        <!-- ТЕПЕРЬ КНОПКА, А НЕ ССЫЛКА -->
+        <button onclick="openOriginal()" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold py-2 px-3 rounded-xl text-xs text-center flex items-center justify-center gap-1.5 transition-all">
           <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
           </svg>
           Открыть оригинал
-        </a>
+        </button>
         <button onclick="showDeleteConfirmation()" class="flex-1 bg-red-50 hover:bg-red-100 text-red-600 font-semibold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all">
           <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -182,6 +180,7 @@
     const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     let swiper;
     let selectedFile = null;
+    let currentImageUrl = '';
 
     const urlParams = new URLSearchParams(window.location.search);
     const GALLERY_ID = urlParams.get('id') || 'default';
@@ -305,10 +304,11 @@
       }
     };
 
+    // === МОДАЛ ПРОСМОТРА ===
     window.openActionModal = function(id, url, storagePath, caption) {
+      currentImageUrl = url;
       document.getElementById('modal-img').src = url;
       document.getElementById('modal-caption').innerText = caption || 'Без подписи';
-      document.getElementById('modal-view-btn').href = url;
       hideDeleteConfirmation();
       const finalDeleteBtn = document.getElementById('modal-actual-delete-btn');
       finalDeleteBtn.onclick = async (e) => {
@@ -322,6 +322,28 @@
     window.closeActionModal = function() {
       document.getElementById('action-modal').classList.add('hidden');
     };
+
+    // === ОТКРЫТЬ ОРИГИНАЛ ===
+    // Внутри iframe (Notion/BuildIn) target="_blank" блокируется.
+    // Поэтому открываем полноэкранный просмотр ВНУТРИ виджета — работает везде.
+    window.openOriginal = function() {
+      if (!currentImageUrl) return;
+      document.getElementById('fullview-img').src = currentImageUrl;
+      document.getElementById('fullview').classList.remove('hidden');
+    };
+
+    window.closeFullview = function(e) {
+      if (e && e.target && e.target.id === 'fullview-img') return; // клик по фото не закрывает
+      document.getElementById('fullview').classList.add('hidden');
+      document.getElementById('fullview-img').src = '';
+    };
+
+    // Тап в любом месте полноэкранного слоя закрывает его
+    document.getElementById('fullview').addEventListener('click', function(e) {
+      if (e.target.id === 'fullview-img' || e.target.classList.contains('fullview-close')) return;
+      closeFullview();
+    });
+
     window.showDeleteConfirmation = function() {
       document.getElementById('modal-footer-normal').classList.add('hidden');
       document.getElementById('modal-footer-confirm').classList.remove('hidden');
