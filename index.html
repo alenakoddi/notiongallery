@@ -12,82 +12,112 @@
       margin: 0;
       padding: 0;
       background: transparent;
-      overflow: hidden; /* убираем лишние скроллы */
+      overflow: hidden;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+    .widget-container {
+      /* Компактные отступы по бокам, чтобы не обрезалось в iframe */
+      padding: 6px 6px 8px 6px;
+      width: 100%;
+      max-width: 100%;
+      overflow: hidden;
     }
     .slider-box {
-      /* Слайдер занимает доступную высоту вьюпорта, но не больше 46vh */
-      height: 44vh;
-      max-height: 300px;
-      min-height: 180px;
+      height: 38vh;
+      max-height: 260px;
+      min-height: 150px;
+      width: 100%;
     }
     .swiper {
       width: 100%;
       height: 100%;
-      border-radius: 10px;
+      border-radius: 8px;
     }
     .swiper-slide {
       background: #fafafa;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      border-radius: 10px;
+      border-radius: 8px;
       border: 1px solid #f3f4f6;
       overflow: hidden;
     }
     .swiper-slide img {
       max-width: 100%;
       max-height: 100%;
-      object-fit: contain; /* фото всегда целиком */
+      object-fit: contain;
     }
-    /* Компактные стрелки */
     .swiper-button-next,
     .swiper-button-prev {
-      width: 24px !important;
-      height: 24px !important;
+      width: 20px !important;
+      height: 20px !important;
       color: #444 !important;
     }
     .swiper-button-next::after,
     .swiper-button-prev::after {
-      font-size: 14px !important;
+      font-size: 12px !important;
       font-weight: 700;
     }
-    .swiper-pagination-bullet {
-      width: 5px;
-      height: 5px;
+    .swiper-pagination-bullet { width: 4px; height: 4px; }
+    /* Нижняя панель: не даём вылезать за край */
+    .bottom-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 0 2px;
+      width: 100%;
+      min-width: 0;
+    }
+    .bottom-bar .status {
+      min-width: 0;
+      flex: 1 1 auto;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .bottom-bar .add-btn {
+      flex: 0 0 auto;
+      white-space: nowrap;
     }
   </style>
 </head>
 <body class="font-sans antialiased text-[#37352f]">
 
-  <div class="max-w-xl mx-auto bg-white p-2.5 rounded-xl border border-gray-100">
+  <div class="widget-container">
+    <div style="width:100%; background:#fff; padding:8px; border-radius:10px; border:1px solid #f3f4f6;">
 
-    <!-- Слайдер -->
-    <div class="slider-box mb-2">
-      <div class="swiper mySwiper">
-        <div class="swiper-wrapper" id="slides-container">
-          <div class="swiper-slide items-center justify-center text-gray-400">
-            <p class="text-xs">Загрузка...</p>
+      <!-- Слайдер -->
+      <div class="slider-box mb-2">
+        <div class="swiper mySwiper">
+          <div class="swiper-wrapper" id="slides-container">
+            <div class="swiper-slide items-center justify-center text-gray-400">
+              <p class="text-xs">Загрузка...</p>
+            </div>
           </div>
+          <div class="swiper-button-next"></div>
+          <div class="swiper-button-prev"></div>
+          <div class="swiper-pagination"></div>
         </div>
-        <div class="swiper-button-next"></div>
-        <div class="swiper-button-prev"></div>
-        <div class="swiper-pagination"></div>
       </div>
+
+      <!-- Нижняя панель -->
+      <div class="bottom-bar">
+        <span class="status text-[10px] text-gray-400 font-medium" id="status-text">...</span>
+        <label class="add-btn cursor-pointer bg-[#37352f] hover:bg-[#575550] text-white px-2.5 py-1.5 rounded-lg text-[11px] font-semibold flex items-center gap-1 transition-all active:scale-95">
+          <svg xmlns="http://www.w3.org/2000/svg" style="width:12px;height:12px;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+          </svg>
+          Добавить
+          <input type="file" id="image-upload" accept="image/*" class="hidden" />
+        </label>
+      </div>
+
     </div>
-
-    <!-- Управление -->
-    <div class="flex items-center justify-between gap-2">
-      <span class="text-[10px] text-gray-400 font-medium truncate" id="status-text">...</span>
-
-      <label class="cursor-pointer bg-[#37352f] hover:bg-[#575550] text-white px-3 py-1.5 rounded-lg text-[11px] font-semibold flex items-center gap-1.5 transition-all active:scale-95 shrink-0">
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-        </svg>
-        Добавить
-        <input type="file" id="image-upload" accept="image/*" class="hidden" />
-      </label>
-    </div>
-
   </div>
 
   <!-- МОДАЛ загрузки -->
@@ -162,7 +192,7 @@
         pagination: { el: ".swiper-pagination", clickable: true },
         navigation: { nextEl: ".swiper-button-next", prevEl: ".swiper-button-prev" },
         loop: false,
-        spaceBetween: 8,
+        spaceBetween: 6,
       });
     }
 
@@ -200,11 +230,11 @@
           const safeStoragePath = item.storage_path.replace(/'/g, "\\'");
           slide.setAttribute('onclick', `openActionModal(${item.id}, '${item.url}', '${safeStoragePath}', '${safeCaption}')`);
           slide.innerHTML = `
-            <div class="flex-1 w-full flex items-center justify-center p-1.5 overflow-hidden bg-[#fafafa]">
-              <img src="${item.url}" alt="${safeCaption}" class="max-h-full max-w-full object-contain rounded-lg" loading="lazy">
+            <div class="flex-1 w-full flex items-center justify-center p-1 overflow-hidden bg-[#fafafa]">
+              <img src="${item.url}" alt="${safeCaption}" class="max-h-full max-w-full object-contain rounded-md" loading="lazy">
             </div>
             ${item.caption ? `
-              <div class="px-2 py-1.5 text-center bg-white border-t border-gray-50">
+              <div class="px-2 py-1 text-center bg-white border-t border-gray-50">
                 <p class="text-[10px] text-gray-500 font-medium truncate max-w-[92%] mx-auto">${item.caption}</p>
               </div>` : `<div class="h-1 bg-white"></div>`}
           `;
