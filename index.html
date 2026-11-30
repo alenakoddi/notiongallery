@@ -9,12 +9,14 @@
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     [hidden] { display: none !important; }
+
     body {
       margin: 0;
       color: #37352f;
       background: transparent;
       font: 14px/1.45 system-ui, sans-serif;
     }
+
     button, textarea { font: inherit; }
     button { cursor: pointer; }
 
@@ -35,6 +37,10 @@
 
     @supports (height: 100dvh) {
       .widget { --available-height: calc(100dvh - var(--inset)); }
+    }
+
+    .widget[data-embedded][data-touch-resize]:not([data-custom-size]) {
+      height: min(640px, calc(var(--available-height) * 0.82));
     }
 
     .widget[data-custom-size] {
@@ -140,6 +146,8 @@
       flex: 0 0 28px;
       display: flex;
       justify-content: flex-end;
+      align-items: center;
+      gap: 5px;
     }
 
     .resize-grip {
@@ -171,24 +179,34 @@
 
     .resize-grip:focus-visible { outline: 2px solid #77736b; }
 
+    .height-controls {
+      display: none;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .height-controls button {
+      min-width: 36px;
+      min-height: 32px;
+      padding: 0 8px;
+      border: 0;
+      border-radius: 6px;
+      color: #37352f;
+      background: #f0efed;
+      font-size: 17px;
+      touch-action: manipulation;
+    }
+
+    .height-controls button:disabled { opacity: .35; cursor: default; }
+
+    .widget[data-touch-resize] .resize-row { flex-basis: 36px; }
+    .widget[data-touch-resize] .height-controls { display: inline-flex; }
+    .widget[data-touch-resize] .resize-grip { height: 36px; }
+
     @media (max-width: 480px), (max-height: 300px) {
       .widget { --edge: 3px; --inset: 6px; padding: 5px; }
       .bar .btn { min-height: 34px; padding: 4px 8px; font-size: 13px; }
       .bar .controls { gap: 4px; }
-    }
-
-    /* Только для сенсорных устройств внутри embed: оставляем запас снизу. */
-    @media (pointer: coarse) {
-      .widget[data-embedded]:not([data-custom-size]) {
-        height: min(640px, calc(var(--available-height) * 0.82));
-      }
-
-      /* Увеличиваем зону касания, не отнимая место у фото и подписи. */
-      .resize-grip::before {
-        content: "";
-        position: absolute;
-        inset: -12px 0 0;
-      }
     }
 
     .layer {
@@ -276,6 +294,10 @@
     <p id="slide-caption" class="caption" aria-live="polite" hidden></p>
 
     <div class="resize-row">
+      <div class="height-controls" role="group" aria-label="Высота галереи">
+        <button type="button" id="shorter" aria-label="Уменьшить высоту галереи">−</button>
+        <button type="button" id="taller" aria-label="Увеличить высоту галереи">+</button>
+      </div>
       <button type="button" class="resize-grip" id="resize-grip"
         aria-label="Изменить размер галереи: потяните угол или используйте клавиши со стрелками"
         title="Потяните за угол, чтобы изменить размер"></button>
@@ -364,6 +386,7 @@
         .select('id,url,caption,storage_path')
         .eq('gallery_id', GALLERY_ID)
         .order('created_at', { ascending: true });
+
       if (error) throw error;
 
       const photos = data || [];
@@ -476,6 +499,7 @@
           name = decodeURIComponent(new URL(item.url).pathname.split('/').pop() || '');
         } catch {}
       }
+
       name = name.replace(/[\\/:*?"<>|\x00-\x1F]/g, '_').trim() || 'photo';
       if (/\.[a-z0-9]{1,10}$/i.test(name)) return name;
 
@@ -639,60 +663,143 @@
       }
     };
 
-    // Размер меняется внутри текущего блока embed.
+    // Изменение размера внутри текущего блока embed.
     const widget = $('widget');
     const grip = $('resize-grip');
+    const shorter = $('shorter');
+    const taller = $('taller');
     const embedded = window.self !== window.top;
+    const touchDevice = navigator.maxTouchPoints > 0 ||
+      matchMedia('(pointer: coarse)').matches;
+
     if (embedded) widget.setAttribute('data-embedded', '');
+    if (touchDevice) widget.setAttribute('data-touch-resize', '');
 
-    let drag = null;
+    // Измеряем верхний предел высоты по тому же CSS, что использует виджет.
+    const heightProbe = document.createElement('span');
+    heightProbe.setAttribute('aria-hidden', 'true');
+    heightProbe.style.cssText =
+      'position:fixed;top:0;left:0;width:0;height:var(--available-height);' +
+      'visibility:hidden;pointer-events:none;';
+    widget.append(heightProbe);
 
-    function setWidgetSize(width, height) {
-      const inset = parseFloat(getComputedStyle(widget).getPropertyValue('--inset')) || 0;
-      const root = document.documentElement;
-      const maxWidth = Math.max(1, root.clientWidth - inset);
-      const maxHeight = Math.max(1, (root.clientHeight || window.innerHeight) - inset);
-      const minWidth = Math.min(235, maxWidth);
+    function getLimits() {
+      const inset = parseFloat(
+        getComputedStyle(widget).getPropertyValue('--inset')
+      ) || 0;
 
-      const touchEmbed = embedded && matchMedia('(pointer: coarse)').matches;
-      const minHeight = touchEmbed
-        ? Math.min(175, Math.max(110, maxHeight * 0.7), maxHeight)
-        : Math.min(175, maxHeight);
+      const maxWidth = Math.max(1, document.documentElement.clientWidth - inset);
+      const maxHeight = Math.max(1, Math.floor(heightProbe.getBoundingClientRect().height));
 
-      const w = Math.max(minWidth, Math.min(width, maxWidth));
-      const h = Math.max(minHeight, Math.min(height, maxHeight));
-
-      widget.style.setProperty('--widget-width', `${Math.round(w)}px`);
-      widget.style.setProperty('--widget-height', `${Math.round(h)}px`);
-      widget.setAttribute('data-custom-size', '');
+      return {
+        minWidth: Math.min(235, maxWidth),
+        maxWidth,
+        minHeight: touchDevice
+          ? Math.min(175, Math.max(1, Math.floor(maxHeight * 0.65)))
+          : Math.min(175, maxHeight),
+        maxHeight
+      };
     }
 
-    grip.addEventListener('pointerdown', event => {
-      if (drag || !event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    function syncHeightButtons() {
+      const { minHeight, maxHeight } = getLimits();
+      const height = widget.getBoundingClientRect().height;
+      shorter.disabled = height <= minHeight + 1;
+      taller.disabled = height >= maxHeight - 1;
+    }
+
+    function setWidgetSize(width, height) {
+      const { minWidth, maxWidth, minHeight, maxHeight } = getLimits();
+      const w = Math.max(minWidth, Math.min(Math.round(width), maxWidth));
+      const h = Math.max(minHeight, Math.min(Math.round(height), maxHeight));
+
+      widget.style.setProperty('--widget-width', `${w}px`);
+      widget.style.setProperty('--widget-height', `${h}px`);
+      widget.setAttribute('data-custom-size', '');
+      syncHeightButtons();
+    }
+
+    function changeHeight(step) {
       const box = widget.getBoundingClientRect();
-      drag = {
+      setWidgetSize(box.width, box.height + step);
+    }
+
+    shorter.onclick = () => changeHeight(-36);
+    taller.onclick = () => changeHeight(36);
+
+    // На iPhone обрабатываем касания отдельно от мыши.
+    let touchDrag = null;
+
+    grip.addEventListener('touchstart', event => {
+      if (touchDrag || event.touches.length !== 1) return;
+      const touch = event.changedTouches[0];
+      if (!touch) return;
+      const box = widget.getBoundingClientRect();
+
+      touchDrag = {
+        id: touch.identifier,
+        x: touch.clientX,
+        y: touch.clientY,
+        width: box.width,
+        height: box.height
+      };
+
+      if (event.cancelable) event.preventDefault();
+    }, { passive: false });
+
+    grip.addEventListener('touchmove', event => {
+      if (!touchDrag) return;
+      const touch = Array.from(event.changedTouches)
+        .find(point => point.identifier === touchDrag.id);
+      if (!touch) return;
+
+      if (event.cancelable) event.preventDefault();
+
+      setWidgetSize(
+        touchDrag.width + touch.clientX - touchDrag.x,
+        touchDrag.height + touch.clientY - touchDrag.y
+      );
+    }, { passive: false });
+
+    for (const type of ['touchend', 'touchcancel']) {
+      grip.addEventListener(type, event => {
+        if (touchDrag && Array.from(event.changedTouches)
+          .some(point => point.identifier === touchDrag.id)) {
+          touchDrag = null;
+        }
+      });
+    }
+
+    let pointerDrag = null;
+
+    grip.addEventListener('pointerdown', event => {
+      if (event.pointerType === 'touch' || pointerDrag ||
+          !event.isPrimary || event.button !== 0) return;
+
+      const box = widget.getBoundingClientRect();
+      pointerDrag = {
         id: event.pointerId,
         x: event.clientX,
         y: event.clientY,
         width: box.width,
         height: box.height
       };
+
       grip.setPointerCapture(event.pointerId);
     });
 
     grip.addEventListener('pointermove', event => {
-      if (!drag || drag.id !== event.pointerId) return;
-      if (event.cancelable) event.preventDefault();
+      if (!pointerDrag || pointerDrag.id !== event.pointerId) return;
 
       setWidgetSize(
-        drag.width + event.clientX - drag.x,
-        drag.height + event.clientY - drag.y
+        pointerDrag.width + event.clientX - pointerDrag.x,
+        pointerDrag.height + event.clientY - pointerDrag.y
       );
     });
 
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
       grip.addEventListener(type, event => {
-        if (drag?.id === event.pointerId) drag = null;
+        if (pointerDrag?.id === event.pointerId) pointerDrag = null;
       });
     }
 
@@ -710,6 +817,14 @@
       const box = widget.getBoundingClientRect();
       setWidgetSize(box.width + step[0], box.height + step[1]);
     });
+
+    syncHeightButtons();
+    if ('ResizeObserver' in window) {
+      const observer = new ResizeObserver(syncHeightButtons);
+      observer.observe(widget);
+      observer.observe(heightProbe);
+    }
+    window.addEventListener('resize', syncHeightButtons);
 
     (async () => {
       try {
