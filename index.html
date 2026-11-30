@@ -11,22 +11,41 @@
     body { margin: 0; color: #37352f; background: transparent; font: 14px/1.45 system-ui, sans-serif; }
     button, textarea { font: inherit; }
     button, .add { cursor: pointer; }
-    .widget { margin: 6px; padding: 8px; background: #fff; border: 1px solid #eee; border-radius: 10px; }
-    .swiper { width: 100%; height: clamp(120px, 48vh, 420px); border-radius: 8px; background: #fafafa; }
-    .swiper-slide { display: grid; place-items: center; min-width: 0; }
-    .photo { width: 100%; height: 100%; margin: 0; padding: 4px; border: 0; background: transparent; }
-    .photo img { display: block; width: 100%; height: 100%; object-fit: contain; }
+    .widget {
+      margin: 6px; padding: 8px; background: #fff; border: 1px solid #eee; border-radius: 10px;
+      height: min(640px, calc(100vh - 12px));
+      height: min(640px, calc(100dvh - 12px));
+      display: flex; flex-direction: column; min-width: 0;
+    }
+    .widget > .swiper {
+      flex: 1 1 0; width: 100%; min-height: min(33%, 100px); min-width: 0;
+      overflow: hidden; border-radius: 8px; background: #fafafa;
+    }
+    .widget .swiper-slide { display: grid; place-items: center; position: relative; min-width: 0; min-height: 0; }
+    .photo { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; background: transparent; }
+    .photo img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; object-position: center; }
     .message { padding: 12px; text-align: center; overflow-wrap: anywhere; }
     .bar, .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-    .bar { justify-content: space-between; padding-top: 8px; }
+    .bar { flex: 0 0 auto; flex-wrap: nowrap; justify-content: space-between; padding-top: 6px; }
     .controls { flex: 0 0 auto; }
-    #status { color: #625f59; font-size: 12px; overflow-wrap: anywhere; min-width: 0; }
+    .bar .controls { flex-wrap: nowrap; white-space: nowrap; }
+    #status { color: #625f59; font-size: 12px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
     .btn, .add { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 6px 11px; border: 0; border-radius: 8px; color: inherit; background: #f0efed; text-decoration: none; }
     .btn:disabled { opacity: .4; cursor: default; }
     .primary { color: #fff; background: #37352f; }
     .danger { color: #a81920; background: #fff0f0; }
     .caption { margin: 8px 0 0; padding: 10px 4px 2px; border-top: 1px solid #eee; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
-    .layer { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 8px; background: #000b; }
+    #slide-caption {
+      flex: 0 1 auto; min-height: 0; max-height: 52%; margin-top: 6px; padding: 5px 4px 0;
+      font-size: 13px; line-height: 1.35; overflow-y: auto;
+      overscroll-behavior-y: contain; touch-action: pan-y;
+    }
+    @media (max-width: 480px), (max-height: 300px) {
+      .widget { margin: 3px; padding: 5px; height: calc(100vh - 6px); height: calc(100dvh - 6px); }
+      .bar .btn { padding: 4px 8px; min-height: 34px; font-size: 13px; }
+      .bar .controls { gap: 4px; }
+    }
+    .layer { position: fixed; inset: 0; z-index: 10; display: grid; grid-template-rows: minmax(0, 1fr); place-items: center; padding: 8px; background: #000b; }
     .panel { width: min(100%, 520px); max-height: 100%; min-height: 0; overflow-y: auto; padding: 12px; border-radius: 12px; background: #fff; }
     .panel header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
     .panel img { display: block; max-width: 100%; max-height: 45vh; object-fit: contain; margin: 0 auto; }
@@ -105,6 +124,7 @@
       const caption = $(id);
       caption.textContent = text || '';
       caption.hidden = !caption.textContent.trim();
+      caption.scrollTop = 0;
     }
 
     function showMessage(text) {
