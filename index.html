@@ -9,24 +9,22 @@
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     [hidden] { display: none !important; }
-
     body {
       margin: 0;
       color: #37352f;
       background: transparent;
       font: 14px/1.45 system-ui, sans-serif;
     }
-
     button, textarea { font: inherit; }
     button { cursor: pointer; }
 
     .widget {
       --edge: 6px;
       --inset: 12px;
+      --available-height: calc(100vh - var(--inset));
       margin: var(--edge);
       padding: 8px;
-      height: min(640px, calc(100vh - var(--inset)));
-      height: min(640px, calc(100dvh - var(--inset)));
+      height: min(640px, var(--available-height));
       display: flex;
       flex-direction: column;
       min-width: 0;
@@ -35,10 +33,13 @@
       background: #fff;
     }
 
+    @supports (height: 100dvh) {
+      .widget { --available-height: calc(100dvh - var(--inset)); }
+    }
+
     .widget[data-custom-size] {
       width: min(var(--widget-width), calc(100% - var(--inset)));
-      height: min(var(--widget-height), calc(100vh - var(--inset)));
-      height: min(var(--widget-height), calc(100dvh - var(--inset)));
+      height: min(var(--widget-height), var(--available-height));
     }
 
     .widget > .swiper {
@@ -174,6 +175,20 @@
       .widget { --edge: 3px; --inset: 6px; padding: 5px; }
       .bar .btn { min-height: 34px; padding: 4px 8px; font-size: 13px; }
       .bar .controls { gap: 4px; }
+    }
+
+    /* Только для сенсорных устройств внутри embed: оставляем запас снизу. */
+    @media (pointer: coarse) {
+      .widget[data-embedded]:not([data-custom-size]) {
+        height: min(640px, calc(var(--available-height) * 0.82));
+      }
+
+      /* Увеличиваем зону касания, не отнимая место у фото и подписи. */
+      .resize-grip::before {
+        content: "";
+        position: absolute;
+        inset: -12px 0 0;
+      }
     }
 
     .layer {
@@ -624,17 +639,26 @@
       }
     };
 
-    // Растягивание галереи мышью или пальцем.
+    // Размер меняется внутри текущего блока embed.
     const widget = $('widget');
     const grip = $('resize-grip');
+    const embedded = window.self !== window.top;
+    if (embedded) widget.setAttribute('data-embedded', '');
+
     let drag = null;
 
     function setWidgetSize(width, height) {
       const inset = parseFloat(getComputedStyle(widget).getPropertyValue('--inset')) || 0;
-      const maxWidth = Math.max(1, document.documentElement.clientWidth - inset);
-      const maxHeight = Math.max(1, window.innerHeight - inset);
+      const root = document.documentElement;
+      const maxWidth = Math.max(1, root.clientWidth - inset);
+      const maxHeight = Math.max(1, (root.clientHeight || window.innerHeight) - inset);
       const minWidth = Math.min(235, maxWidth);
-      const minHeight = Math.min(175, maxHeight);
+
+      const touchEmbed = embedded && matchMedia('(pointer: coarse)').matches;
+      const minHeight = touchEmbed
+        ? Math.min(175, Math.max(110, maxHeight * 0.7), maxHeight)
+        : Math.min(175, maxHeight);
+
       const w = Math.max(minWidth, Math.min(width, maxWidth));
       const h = Math.max(minHeight, Math.min(height, maxHeight));
 
@@ -644,7 +668,7 @@
     }
 
     grip.addEventListener('pointerdown', event => {
-      if (drag || !event.isPrimary || event.button !== 0) return;
+      if (drag || !event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
       const box = widget.getBoundingClientRect();
       drag = {
         id: event.pointerId,
@@ -658,6 +682,8 @@
 
     grip.addEventListener('pointermove', event => {
       if (!drag || drag.id !== event.pointerId) return;
+      if (event.cancelable) event.preventDefault();
+
       setWidgetSize(
         drag.width + event.clientX - drag.x,
         drag.height + event.clientY - drag.y
